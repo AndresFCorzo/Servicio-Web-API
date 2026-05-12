@@ -1,0 +1,109 @@
+# =====================================================
+# DOCKER COMPOSE - GESTOR EMPRESARIAL API
+# =====================================================
+#
+# Orquesta los servicios necesarios para la API:
+# - MySQL: Base de datos
+# - API: Servicio de autenticación
+#
+# Autor: Andres Felipe Corzo Angarita
+# =====================================================
+
+version: '3.8'
+
+services:
+  # =====================================================
+  # Servicio de Base de Datos MySQL
+  # =====================================================
+  mysql:
+    image: mysql:8.0
+    container_name: gestor-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-gestor_empresarial_db}
+      MYSQL_USER: ${DB_USER:-appuser}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-root}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d
+    networks:
+      - gestor-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+      interval: 10s
+
+  # =====================================================
+  # Servicio de la API
+  # =====================================================
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: gestor-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: gestor_empresarial_db
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+      JWT_SECRET: ${JWT_SECRET:-gestorEmpresarialSecretKey2025}
+      JWT_EXPIRATION: 86400000
+    ports:
+      - "8080:8080"
+    volumes:
+      - api_logs:/app/logs
+    networks:
+      - gestor-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/auth/verify"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # =====================================================
+  # Servicio de PHPMyAdmin (Opcional - para administración)
+  # =====================================================
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: gestor-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_ARBITRARY: 1
+    ports:
+      - "8081:80"
+    networks:
+      - gestor-network
+    profiles:
+      - dev
+
+# =====================================================
+# Volúmenes persistentes
+# =====================================================
+volumes:
+  mysql_data:
+    name: gestor-mysql-data
+  api_logs:
+    name: gestor-api-logs
+
+# =====================================================
+# Redes
+# =====================================================
+networks:
+  gestor-network:
+    name: gestor-network
+    driver: bridge

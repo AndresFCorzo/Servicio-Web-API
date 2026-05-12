@@ -1,0 +1,32 @@
+# Compiled files
+*.class
+*.jar
+*.war
+
+# Build directories
+/target/
+/build/
+/out/
+
+# IDE files
+.idea/
+*.iml
+.project
+.classpath
+.settings/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Database
+*.db
+*.sqlite
+
+# Application properties (sensitive data)
+application.properties
